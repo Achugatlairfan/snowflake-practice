@@ -1,0 +1,442 @@
+desc table SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.PROMOTION;
+create or replace table zomato.public.pre_stage_promotion_incr
+(
+    p_promo_sk number(38,0),
+    p_promo_id varchar(16),
+    p_start_date_sk number(38,0),
+    p_end_date_sk number(38,0),
+    p_item_sk number(38,0),
+    p_cost number(15,2),
+    p_response_target number(38,0),
+    p_promo_name varchar(50),
+    p_channel_dmail varchar(1),
+    p_channel_email varchar(1),
+    p_channel_catalog varchar(1),
+    p_channel_tv varchar(1),
+    p_channel_radio varchar(1),
+    p_channel_press varchar(1),
+    p_channel_event varchar(1),
+    p_channel_demo varchar(1),
+    p_channel_details varchar(100),
+    p_purpose varchar(15),
+    p_discount_active varchar(1),
+    insert_date timestamp
+);
+
+insert into zomato.public.pre_stage_promotion_incr
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    current_timestamp() as insert_date
+from SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.PROMOTION
+limit 2500;
+
+select distinct insert_date
+from zomato.public.pre_stage_promotion_incr;
+
+select count(1)
+from SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.PROMOTION;
+select count(1)
+from zomato.public.pre_stage_promotion_incr;
+truncate table zomato.public.pre_stage_promotion_incr; 
+
+
+create or replace table zomato.public.stage_promotion
+(
+    p_promo_sk number(38,0),
+    p_promo_id varchar(16),
+    p_start_date_sk number(38,0),
+    p_end_date_sk number(38,0),
+    p_item_sk number(38,0),
+    p_cost number(15,2),
+    p_response_target number(38,0),
+    p_promo_name varchar(50),
+    p_channel_dmail varchar(1),
+    p_channel_email varchar(1),
+    p_channel_catalog varchar(1),
+    p_channel_tv varchar(1),
+    p_channel_radio varchar(1),
+    p_channel_press varchar(1),
+    p_channel_event varchar(1),
+    p_channel_demo varchar(1),
+    p_channel_details varchar(100),
+    p_purpose varchar(15),
+    p_discount_active varchar(1),
+    insert_date timestamp
+);
+
+truncate table zomato.public.stage_promotion;
+
+insert into zomato.public.stage_promotion
+select *
+from zomato.public.pre_stage_promotion_incr;
+
+
+create or replace  table zomato.public.stage_promotion_derived
+(
+    p_promo_sk number(38,0),
+    p_promo_id varchar(16),
+    p_start_date_sk number(38,0),
+    p_end_date_sk number(38,0),
+    p_item_sk number(38,0),
+    p_cost number(15,2),
+    p_response_target number(38,0),
+    p_promo_name varchar(50),
+    p_channel_dmail varchar(1),
+    p_channel_email varchar(1),
+    p_channel_catalog varchar(1),
+    p_channel_tv varchar(1),
+    p_channel_radio varchar(1),
+    p_channel_press varchar(1),
+    p_channel_event varchar(1),
+    p_channel_demo varchar(1),
+    p_channel_details varchar(100),
+    p_purpose varchar(15),
+    p_discount_active varchar(1),
+    promo_channel_count number(10,0),
+    insert_date timestamp
+);
+
+truncate table zomato.public.stage_promotion_derived;
+
+select
+    p_promo_id,
+    p_promo_name,
+    p_channel_details,
+    p_purpose
+from zomato.public.stage_promotion
+limit 10;
+
+
+create or replace table zomato.public.stage_promotion_derived
+(
+    p_promo_sk number(38,0),
+    p_promo_id varchar(16),
+    p_start_date_sk number(38,0),
+    p_end_date_sk number(38,0),
+    p_item_sk number(38,0),
+    p_cost number(15,2),
+    p_response_target number(38,0),
+    p_promo_name varchar(50),
+    p_channel_dmail varchar(1),
+    p_channel_email varchar(1),
+    p_channel_catalog varchar(1),
+    p_channel_tv varchar(1),
+    p_channel_radio varchar(1),
+    p_channel_press varchar(1),
+    p_channel_event varchar(1),
+    p_channel_demo varchar(1),
+    p_channel_details varchar(100),
+    p_purpose varchar(15),
+    p_discount_active varchar(1),
+    insert_date timestamp
+);
+
+truncate table zomato.public.stage_promotion_derived;
+insert into zomato.public.stage_promotion_derived
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    insert_date
+from zomato.public.stage_promotion;
+
+create table zomato.public.dim_promotion
+(
+    p_promo_sk number(38,0),
+    p_promo_id varchar(16),
+    p_start_date_sk number(38,0),
+    p_end_date_sk number(38,0),
+    p_item_sk number(38,0),
+    p_cost number(15,2),
+    p_response_target number(38,0),
+    p_promo_name varchar(50),
+    p_channel_dmail varchar(1),
+    p_channel_email varchar(1),
+    p_channel_catalog varchar(1),
+    p_channel_tv varchar(1),
+    p_channel_radio varchar(1),
+    p_channel_press varchar(1),
+    p_channel_event varchar(1),
+    p_channel_demo varchar(1),
+    p_channel_details varchar(100),
+    p_purpose varchar(15),
+    p_discount_active varchar(1),
+    insert_date timestamp,
+    update_date timestamp
+);
+delete from zomato.public.dim_promotion
+where p_promo_sk in
+(
+    select p_promo_sk
+    from zomato.public.stage_promotion_derived
+);
+
+insert into zomato.public.dim_promotion
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    current_timestamp() as insert_date,
+    current_timestamp() as update_date
+from zomato.public.stage_promotion_derived;
+
+select count(1)
+from zomato.public.dim_promotion;
+
+insert into zomato.public.stage_promotion
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    current_timestamp() as insert_date
+from zomato.public.pre_stage_promotion_incr
+where insert_date > (
+    select max(insert_date)
+    from zomato.public.dim_promotion
+);
+
+truncate table zomato.public.stage_promotion_derived;
+
+insert into zomato.public.stage_promotion_derived
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    insert_date
+from zomato.public.stage_promotion;
+
+delete from zomato.public.dim_promotion
+where p_promo_sk in
+(
+    select p_promo_sk
+    from zomato.public.stage_promotion_derived
+);
+
+insert into zomato.public.dim_promotion
+select
+    p_promo_sk,
+    p_promo_id,
+    p_start_date_sk,
+    p_end_date_sk,
+    p_item_sk,
+    p_cost,
+    p_response_target,
+    p_promo_name,
+    p_channel_dmail,
+    p_channel_email,
+    p_channel_catalog,
+    p_channel_tv,
+    p_channel_radio,
+    p_channel_press,
+    p_channel_event,
+    p_channel_demo,
+    p_channel_details,
+    p_purpose,
+    p_discount_active,
+    current_timestamp() as insert_date,
+    current_timestamp() as update_date
+from zomato.public.stage_promotion_derived;
+select count(1)
+from zomato.public.dim_promotion;
+
+
+create or replace procedure zomato.public.sp_promotion_load()
+returns varchar
+language sql
+as
+$$
+declare
+    start_time timestamp;
+    end_time timestamp;
+
+begin
+
+    start_time := current_timestamp();
+
+    /* getting incremental data from source */
+
+    truncate table zomato.public.stage_promotion;
+
+    insert into zomato.public.stage_promotion
+    select
+        p_promo_sk,
+        p_promo_id,
+        p_start_date_sk,
+        p_end_date_sk,
+        p_item_sk,
+        p_cost,
+        p_response_target,
+        p_promo_name,
+        p_channel_dmail,
+        p_channel_email,
+        p_channel_catalog,
+        p_channel_tv,
+        p_channel_radio,
+        p_channel_press,
+        p_channel_event,
+        p_channel_demo,
+        p_channel_details,
+        p_purpose,
+        p_discount_active,
+        current_timestamp() as insert_date
+    from zomato.public.pre_stage_promotion_incr
+    where insert_date > (
+        select max(insert_date)
+        from zomato.public.dim_promotion
+    );
+
+    /* data loading in derived table */
+
+    truncate table zomato.public.stage_promotion_derived;
+
+    insert into zomato.public.stage_promotion_derived
+    select
+        p_promo_sk,
+        p_promo_id,
+        p_start_date_sk,
+        p_end_date_sk,
+        p_item_sk,
+        p_cost,
+        p_response_target,
+        p_promo_name,
+        p_channel_dmail,
+        p_channel_email,
+        p_channel_catalog,
+        p_channel_tv,
+        p_channel_radio,
+        p_channel_press,
+        p_channel_event,
+        p_channel_demo,
+        p_channel_details,
+        p_purpose,
+        p_discount_active,
+        insert_date
+    from zomato.public.stage_promotion;
+
+    /* delete data from target */
+
+    delete from zomato.public.dim_promotion
+    where p_promo_sk in (
+        select p_promo_sk
+        from zomato.public.stage_promotion_derived
+    );
+
+    /* insert into dim table */
+
+    insert into zomato.public.dim_promotion
+    select
+        p_promo_sk,
+        p_promo_id,
+        p_start_date_sk,
+        p_end_date_sk,
+        p_item_sk,
+        p_cost,
+        p_response_target,
+        p_promo_name,
+        p_channel_dmail,
+        p_channel_email,
+        p_channel_catalog,
+        p_channel_tv,
+        p_channel_radio,
+        p_channel_press,
+        p_channel_event,
+        p_channel_demo,
+        p_channel_details,
+        p_purpose,
+        p_discount_active,
+        current_timestamp() as insert_date,
+        current_timestamp() as update_date
+    from zomato.public.stage_promotion_derived;
+
+    end_time := current_timestamp();
+
+    return 'Data has been loaded successfully into dim table. Start time: '
+        || to_varchar(start_time)
+        || ' End time: '
+        || to_varchar(end_time);
+
+end;
+$$;
+call zomato.public.sp_promotion_load();
