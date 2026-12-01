@@ -1,0 +1,219 @@
+create database zomato;
+use zomato;
+SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.INVENTORY;
+
+desc table SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.INVENTORY;
+select count(1)
+from SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.INVENTORY;
+
+create or replace table zomato.public.pre_stage_inventory_incr(
+    inv_date_sk number(38,0),
+    inv_item_sk number(38,0),
+    inv_warehouse_sk number(38,0),
+    inv_quantity_on_hand number(38,0),
+    insert_date timestamp
+);
+
+insert into zomato.public.pre_stage_inventory_incr
+select
+    inv_date_sk,
+    inv_item_sk,
+    inv_warehouse_sk,
+    inv_quantity_on_hand,
+    current_timestamp() as insert_date
+from SNOWFLAKE_SAMPLE_DATA.TPCDS_SF100TCL.INVENTORY limit 10000;
+
+select count(1)
+from zomato.public.pre_stage_inventory_incr;
+
+select distinct insert_date
+from zomato.public.pre_stage_inventory_incr;
+
+create or replace table  zomato.public.stage_inventory(
+    inv_date_sk number(38,0),
+    inv_item_sk number(38,0),
+    inv_warehouse_sk number(38,0),
+    inv_quantity_on_hand number(38,0),
+    insert_date timestamp
+);
+
+truncate table zomato.public.stage_inventory;
+
+insert into zomato.public.stage_inventory
+select
+    inv_date_sk,
+    inv_item_sk,
+    inv_warehouse_sk,
+    inv_quantity_on_hand,
+    insert_date
+from zomato.public.pre_stage_inventory_incr;
+
+create or replace table zomato.public.stage_inventory_derived
+(
+    inv_date_sk number(38,0),
+    inv_item_sk number(38,0),
+    inv_warehouse_sk number(38,0),
+    inv_quantity_on_hand number(38,0),
+    stock_status varchar(30),
+    insert_date timestamp
+);
+
+truncate table zomato.public.stage_inventory_derived;
+
+insert into zomato.public.stage_inventory_derived
+select
+    inv_date_sk,
+    inv_item_sk,
+    inv_warehouse_sk,
+    inv_quantity_on_hand,
+    case
+        when inv_quantity_on_hand is null then 'UNKNOWN'
+        when inv_quantity_on_hand = 0 then 'OUT OF STOCK'
+        when inv_quantity_on_hand between 1 and 10 then 'LOW STOCK'
+        else 'AVAILABLE'
+    end as stock_status,
+    insert_date
+from zomato.public.stage_inventory;
+
+
+create or replace table zomato.public.dim_inventory
+(
+    inv_date_sk number(38,0),
+    inv_item_sk number(38,0),
+    inv_warehouse_sk number(38,0),
+    inv_quantity_on_hand number(38,0),
+    stock_status varchar(30),
+    insert_date timestamp,
+    update_date timestamp
+);
+
+
+delete from zomato.public.dim_inventory
+where (inv_date_sk, inv_item_sk, inv_warehouse_sk) in
+(
+    select inv_date_sk, inv_item_sk, inv_warehouse_sk
+    from zomato.public.stage_inventory_derived
+);
+
+insert into zomato.public.dim_inventory
+select
+    inv_date_sk,
+    inv_item_sk,
+    inv_warehouse_sk,
+    inv_quantity_on_hand,
+    stock_status,
+    current_timestamp() as insert_date,
+    current_timestamp() as update_date
+from zomato.public.stage_inventory_derived;
+
+select count(1)
+from zomato.public.dim_inventory;
+
+select *
+from zomato.public.dim_inventory
+limit 10;
+
+insert into zomato.public.stage_inventory
+select
+    inv_date_sk,
+    inv_item_sk,
+    inv_warehouse_sk,
+    inv_quantity_on_hand,
+    insert_date
+from zomato.public.pre_stage_inventory_incr
+where insert_date > (
+    select max(insert_date)
+    from zomato.public.dim_inventory
+);
+
+select count(1)
+from zomato.public.stage_inventory;
+truncate table zomato.public.stage_inventory_derived;
+
+
+create or replace procedure zomato.public.sp_inventory_load()
+returns varchar
+language sql
+as
+$$
+declare
+    start_time timestamp;
+    end_time timestamp;
+
+begin
+
+    start_time := current_timestamp();
+
+    -- step 1: truncate and load stage table
+
+    truncate table zomato.public.stage_inventory;
+
+    insert into zomato.public.stage_inventory
+    select
+        inv_date_sk,
+        inv_item_sk,
+        inv_warehouse_sk,
+        inv_quantity_on_hand,
+        insert_date
+    from zomato.public.pre_stage_inventory_incr
+    where insert_date > (
+        select max(insert_date)
+        from zomato.public.dim_inventory
+    );
+
+    -- step 2: truncate and load derived stage table
+
+    truncate table zomato.public.stage_inventory_derived;
+
+    insert into zomato.public.stage_inventory_derived
+    select
+        inv_date_sk,
+        inv_item_sk,
+        inv_warehouse_sk,
+        inv_quantity_on_hand,
+        case
+            when inv_quantity_on_hand is null then 'UNKNOWN'
+            when inv_quantity_on_hand = 0 then 'OUT OF STOCK'
+            when inv_quantity_on_hand between 1 and 10 then 'LOW STOCK'
+            else 'AVAILABLE'
+        end as stock_status,
+        insert_date
+    from zomato.public.stage_inventory;
+
+    -- step 3: delete matching records from dim
+
+    delete from zomato.public.dim_inventory
+    where (inv_date_sk, inv_item_sk, inv_warehouse_sk) in
+    (
+        select
+            inv_date_sk,
+            inv_item_sk,
+            inv_warehouse_sk
+        from zomato.public.stage_inventory_derived
+    );
+
+    -- step 4: insert records into dim
+
+    insert into zomato.public.dim_inventory
+    select
+        inv_date_sk,
+        inv_item_sk,
+        inv_warehouse_sk,
+        inv_quantity_on_hand,
+        stock_status,
+        current_timestamp() as insert_date,
+        current_timestamp() as update_date
+    from zomato.public.stage_inventory_derived;
+
+    end_time := current_timestamp();
+
+    return
+        'INVENTORY LOAD COMPLETED. START TIME: '
+        || to_varchar(start_time)
+        || ' END TIME: '
+        || to_varchar(end_time);
+
+end;
+$$;
+
+call zomato.public.sp_inventory_load();
