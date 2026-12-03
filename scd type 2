@@ -1,0 +1,65 @@
+create or replace table customer_dim (
+    customer_id int,
+    customer_name varchar,
+    city varchar,
+    start_date timestamp,
+    end_date timestamp,
+    active_flag varchar(3)
+);
+
+
+create or replace table customer_stage (
+    customer_id int,
+    customer_name varchar,
+    city varchar
+);
+
+insert into customer_stage values
+(1, 'irfan', 'bangalore'),
+(2, 'rahul', 'hyderabad'),
+(3, 'suresh', 'chennai');
+
+insert into customer_dim
+select
+    customer_id,
+    customer_name,
+    city,
+    current_timestamp(),
+    null,
+    'yes'
+from customer_stage;
+
+
+select * from customer_dim;
+
+update customer_stage
+set city = 'hyderabad'
+where customer_id = 1;
+
+update customer_dim d
+set
+    end_date = current_timestamp(),
+    active_flag = 'no'
+from customer_stage s
+where d.customer_id = s.customer_id
+and d.active_flag = 'yes'
+and (
+    d.customer_name != s.customer_name
+    or d.city != s.city
+);
+
+
+insert into customer_dim
+select
+    customer_id,
+    customer_name,
+    city,
+    current_timestamp(),
+    null,
+    'yes'
+from customer_stage
+where customer_id = 1;
+
+select *
+from customer_dim
+order by customer_id, start_date;
