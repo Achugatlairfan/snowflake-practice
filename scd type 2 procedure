@@ -1,0 +1,40 @@
+create or replace procedure scd_type2()
+returns varchar
+language sql
+as
+
+begin
+
+    update customer_dim d
+    set end_date = current_timestamp(),
+        active_flag = 'no'
+    from customer_stage s
+    where d.customer_id = s.customer_id
+    and d.active_flag = 'yes'
+    and (d.customer_name != s.customer_name
+         or d.city != s.city);
+
+    insert into customer_dim
+    select
+        s.customer_id,
+        s.customer_name,
+        s.city,
+        current_timestamp(),
+        null,
+        'yes'
+    from customer_stage s
+    where exists (
+        select 1
+        from customer_dim d
+        where d.customer_id = s.customer_id
+        and d.active_flag = 'no'
+    );
+
+    return 'scd type 2 completed';
+
+end;
+call scd_type2();
+
+select *
+from customer_dim
+order by customer_id, start_date;
